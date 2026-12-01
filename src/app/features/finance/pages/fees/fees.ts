@@ -36,13 +36,13 @@ import { ContextMenu, MenuItem } from '../../../../shared/services/context-menu'
       @if (loading()) { <div class="spinner"></div> }
       @else if (!filtered().length) { <app-empty icon="receipt_long" [text]="all().length ? 'Ningún cobro coincide con los filtros.' : 'Aún no hay cobros registrados.'" /> }
       @else {
-        <div class="table-wrap"><table class="table">
+        <div class="table-wrap"><table class="table compact">
           <thead><tr><th>Depto.</th><th>Concepto</th><th>Periodo</th><th>Vence</th><th class="right">Monto</th><th class="right">Pagado</th><th class="right">Saldo</th><th>Estado</th><th></th></tr></thead>
           <tbody>
             @for (f of filtered(); track f.id) {
               <tr (contextmenu)="cm.show($event, menu(f))">
                 <td><strong>{{ ctx.unitLabel(f.unitId) }}</strong></td>
-                <td>{{ f.description }} <span class="badge">{{ types[f.type] ?? f.type }}</span></td>
+                <td class="wrap">{{ f.description }} <span class="badge">{{ types[f.type] ?? f.type }}</span></td>
                 <td>{{ f.period | period }}</td><td>{{ f.dueDate | dmy }}</td>
                 <td class="right mono">{{ f.amount | money }}</td><td class="right mono">{{ f.paidAmount | money }}</td><td class="right mono"><strong>{{ f.balance | money }}</strong></td>
                 <td>@if (f.overdue) { <span class="badge red">Vencido</span> } @else { <span class="badge" [class]="'badge ' + st[f.status]?.c">{{ st[f.status]?.t ?? f.status }}</span> }</td>

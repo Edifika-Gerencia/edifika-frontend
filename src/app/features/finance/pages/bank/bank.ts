@@ -36,16 +36,15 @@ import { ContextMenu, MenuItem } from '../../../../shared/services/context-menu'
     <div class="grid c2">
       <div class="card"><div class="card-head"><h2>Abonos del banco</h2></div>
         @if (loading()) { <div class="spinner"></div> } @else if (!movements().length) { <app-empty icon="account_balance" text="Importa o agrega los abonos del estado de cuenta." /> } @else {
-        <div class="table-wrap"><table class="table"><thead><tr><th>Fecha</th><th>Descripción</th><th class="right">Monto</th><th>Estado</th><th></th></tr></thead>
+        <div class="table-wrap scroll-y"><table class="table compact"><thead><tr><th>Descripción</th><th class="right">Monto</th><th></th></tr></thead>
           <tbody>@for (m of movements(); track m.id) {
-            <tr (contextmenu)="cm.show($event, menu(m))"><td>{{ m.movementDate | dmy }}</td><td>{{ m.description }}<div class="small muted">{{ m.reference ? 'Ref. ' + m.reference : '' }}</div></td><td class="right mono"><strong>{{ m.amount | money }}</strong></td>
-              <td>@if (m.status === 'MATCHED') { <span class="badge green">Conciliado</span> } @else { <span class="badge amber">Pendiente</span> }</td>
-              <td class="right nowrap">@if (m.status === 'UNMATCHED') { <button class="btn sm" (click)="startMatch(m)">Emparejar</button><button class="btn sm primary" (click)="startRegister(m)">Registrar pago</button><button class="btn sm ghost" (click)="remove(m)"><span class="material-icons">delete</span></button> }
+            <tr (contextmenu)="cm.show($event, menu(m))"><td class="wrap">{{ m.description }}<div class="small muted">{{ m.movementDate | dmy }}{{ m.reference ? ' · Ref. ' + m.reference : '' }}</div></td><td class="right mono"><strong>{{ m.amount | money }}</strong><div>@if (m.status === 'MATCHED') { <span class="badge green">Conciliado</span> } @else { <span class="badge amber">Pendiente</span> }</div></td>
+              <td class="right nowrap">@if (m.status === 'UNMATCHED') { <div class="stack"><button class="btn sm" (click)="startMatch(m)">Emparejar</button><button class="btn sm primary" (click)="startRegister(m)">Registrar pago</button><button class="btn sm ghost" (click)="remove(m)"><span class="material-icons">delete</span></button></div> }
                 @else { <button class="btn sm ghost" (click)="unmatch(m)" title="Deshacer"><span class="material-icons">link_off</span></button> }</td></tr>}</tbody></table></div> }
       </div>
       <div class="card"><div class="card-head"><h2>Pagos pendientes de conciliar</h2></div>
         @if (!pendingPayments().length) { <app-empty icon="verified" text="Todos los pagos están conciliados." /> } @else {
-        @for (p of pendingPayments(); track p.id) { <div class="list-item"><div style="flex:1"><strong>{{ ctx.unitLabel(p.unitId) }}</strong> · {{ p.receiptNumber }}<div class="small muted">{{ p.paymentDate | dmy }} · Ref. {{ p.reference ?? '—' }}</div></div><strong class="mono">{{ p.amount | money }}</strong></div> } }
+        <div class="scroll-y">@for (p of pendingPayments(); track p.id) { <div class="list-item"><div style="flex:1"><strong>{{ ctx.unitLabel(p.unitId) }}</strong> · {{ p.receiptNumber }}<div class="small muted">{{ p.paymentDate | dmy }} · Ref. {{ p.reference ?? '—' }}</div></div><strong class="mono">{{ p.amount | money }}</strong></div> }</div> }
       </div>
     </div>
 
