@@ -19,7 +19,7 @@ const W = 860, H = 300, PL = 64, PR = 38, PT = 18, PB = 38;
   imports: [FormsModule, Empty, MoneyPipe, PeriodPipe],
   template: `
     <div class="page-head">
-      <div><h1>Proyección de gastos con IA</h1><p>Estimación de egresos de {{ ctx.building()?.name }} a partir de su historial, con una red neuronal LSTM.</p></div>
+      <div><h1>Proyección de gastos con IA</h1><p>Estimación de gastos recurrentes de {{ ctx.building()?.name }} a partir de su historial, con una red neuronal LSTM.</p></div>
       <div class="actions">
         <select class="input" style="width:auto" [ngModel]="horizon()" (ngModelChange)="horizon.set(+$event); load()" title="Meses a proyectar">
           @for (h of [1, 2, 3, 4, 5, 6]; track h) { <option [value]="h">{{ h }} {{ h === 1 ? 'mes' : 'meses' }}</option> }
