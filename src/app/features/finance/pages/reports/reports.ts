@@ -4,13 +4,14 @@ import { RouterLink } from '@angular/router';
 import { Api } from '../../../../shared/services/api';
 import { Ctx } from '../../../../core/services/context';
 import { Toast } from '../../../../shared/services/toast';
+import { messageOf } from '../../../../shared/interceptors/api.interceptor';
 import { Confirm } from '../../../../shared/services/confirm';
-import { Fee, FinanceSummary, Payment } from '../../model/finance.model'
+import { DebtReason, DebtReasonSummary, Fee, FinanceSummary, Payment } from '../../model/finance.model'
 import { Occupancy, UserUnit } from '../../../buildings/model/building.model';
 import { Empty, Modal } from '../../../../shared/components/ui/ui';
-import { CATEGORIES, DmyPipe, MoneyPipe, PeriodPipe, periodOptions, today } from '../../../../shared/pipes/format';
+import { CATEGORIES, DEBT_REASONS, DmyPipe, MoneyPipe, PeriodPipe, periodOptions, today } from '../../../../shared/pipes/format';
 
-interface Balance { unitId: number; unitNumber: number; residents: { id: number; name: string }[]; amount: number; overdue: boolean; daysLate: number; partial: boolean; lastPayment: string | null; }
+interface Balance { unitId: number; unitNumber: number; residents: { id: number; name: string }[]; amount: number; overdue: boolean; daysLate: number; partial: boolean; lastPayment: string | null; reason: DebtReasonSummary | null; }
 const colors = ['c1', 'c2', 'c3', 'c4'];
 
 @Component({
@@ -18,7 +19,10 @@ const colors = ['c1', 'c2', 'c3', 'c4'];
   imports: [FormsModule, RouterLink, Empty, Modal, MoneyPipe, DmyPipe, PeriodPipe],
   template: `
     <div class="page-head">
-      <div><h1>Finanzas y reportes</h1><p>Estado financiero en tiempo real de {{ ctx.building()?.name }}.</p></div>
+      <div><h1>Finanzas y reportes</h1><p>Estado financiero en tiempo real de {{ ctx.building()?.name }}.</p>
+        @if (r()?.depositAccount; as a) { <p class="small" style="margin-top:4px"><span class="material-icons" style="font-size:15px;vertical-align:-3px">account_balance</span> Cuenta de depósito: <strong>{{ a.bankName }}</strong> · <span class="mono">{{ a.accountNumberMasked }}</span> · {{ a.accountHolder }} <span class="mono-caps">· Cuenta del edificio {{ ctx.building()?.name }}</span></p> }
+        @if (r()?.collectedCulqi) { <p class="small muted" style="margin-top:2px">Cobrado con tarjeta (Culqi): {{ r()!.collectedCulqi! | money }} · pendiente de liquidar {{ (r()!.culqiPendingSettlement ?? 0) | money }}</p> }
+      </div>
       <div class="actions no-print">
         <select class="input" style="width:auto" [ngModel]="from()" (ngModelChange)="from.set($event); load()" title="Desde"><option value="">Desde el inicio</option>@for (p of periods; track p) { <option [value]="p">{{ p | period }}</option> }</select>
         <select class="input" style="width:auto" [ngModel]="to()" (ngModelChange)="to.set($event); load()" title="Hasta"><option value="">Hasta hoy</option>@for (p of periods; track p) { <option [value]="p">{{ p | period }}</option> }</select>
@@ -55,13 +59,14 @@ const colors = ['c1', 'c2', 'c3', 'c4'];
 
       <div class="card" style="margin-bottom:16px">
         <div class="card-head"><h2 style="font-size:18px">Residentes con saldos pendientes</h2><span class="muted">Mostrando {{ min(4, balances().length) }} de {{ balances().length }}</span></div>
+        @if (reasonCounts().length) { <div class="small muted" style="padding:10px 20px 12px;border-bottom:1px solid var(--border)">Motivos de deuda: @for (c of reasonCounts(); track c.k) { <span class="badge grey" style="margin-right:6px">{{ c.label }} · {{ c.n }}</span> }</div> }
         @if (!balances().length) { <app-empty icon="verified" text="No hay saldos pendientes." /> } @else {
         <div class="table-wrap"><table class="table"><thead><tr><th>Departamento / residente</th><th>Estado</th><th>Último pago</th><th class="right">Monto adeudado</th><th class="right">Acciones</th></tr></thead>
           <tbody>@for (b of balances().slice(0, 4); track b.unitId) {
             <tr><td><strong>Depto. {{ b.unitNumber }}</strong><div class="small muted">{{ names(b) }}</div></td>
               <td>@if (b.overdue) { <span class="badge red">Vencida {{ b.daysLate }} días</span> } @else if (b.partial) { <span class="badge purple">Pago parcial</span> } @else { <span class="badge grey">Pendiente</span> }</td>
               <td>{{ b.lastPayment ? (b.lastPayment | dmy) : '—' }}</td><td class="right mono"><strong>{{ b.amount | money }}</strong></td>
-              <td class="right nowrap"><button class="btn sm primary" (click)="notify(b)" [disabled]="!b.residents.length" [title]="b.residents.length ? 'Enviar aviso de pago' : 'Este departamento no tiene residente asignado'">Enviar aviso</button> <a class="btn sm" routerLink="/app/fees">Ver cobros</a></td></tr>}</tbody></table></div>
+              <td class="right nowrap"><button class="btn icon sm reason-btn" [class.has]="b.reason" (click)="openReason(b)" [title]="b.reason ? 'Motivo: ' + reasonLabel(b.reason.category) : 'Registrar motivo'" [attr.aria-label]="b.reason ? 'Motivo: ' + reasonLabel(b.reason.category) + '. Editar motivo' : 'Registrar motivo'"><span class="material-icons">{{ b.reason ? 'sticky_note_2' : 'edit_note' }}</span>@if (b.reason) { <span class="dot"></span> }</button> <button class="btn sm primary" (click)="notify(b)" [disabled]="!b.residents.length" [title]="b.residents.length ? 'Enviar aviso de pago' : 'Este departamento no tiene residente asignado'">Enviar aviso</button> <a class="btn sm" routerLink="/app/fees">Ver cobros</a></td></tr>}</tbody></table></div>
         <div style="text-align:center;padding:14px"><button class="btn ghost" style="color:var(--primary);font-weight:600" (click)="openAll()">Ver todos los saldos</button></div> }
       </div>
 
@@ -95,7 +100,7 @@ const colors = ['c1', 'c2', 'c3', 'c4'];
               <td>Depto. {{ b.unitNumber }}</td>
               <td>@if (b.overdue) { <span class="badge red">Vencida {{ b.daysLate }} d</span> } @else if (b.partial) { <span class="badge purple">Parcial</span> } @else { <span class="badge grey">Pendiente</span> }</td>
               <td>{{ b.lastPayment ? (b.lastPayment | dmy) : '—' }}</td><td class="right mono" [style.color]="b.overdue ? '#b42318' : ''"><strong>{{ b.amount | money }}</strong></td>
-              <td class="right"><button class="btn sm primary" (click)="notify(b)" [disabled]="!b.residents.length" [title]="b.residents.length ? 'Enviar aviso de pago' : 'Este departamento no tiene residente asignado'">Enviar aviso</button></td></tr>
+              <td class="right nowrap"><button class="btn icon sm reason-btn" [class.has]="b.reason" (click)="openReason(b)" [title]="b.reason ? 'Motivo: ' + reasonLabel(b.reason.category) : 'Registrar motivo'" [attr.aria-label]="b.reason ? 'Motivo: ' + reasonLabel(b.reason.category) + '. Editar motivo' : 'Registrar motivo'"><span class="material-icons">{{ b.reason ? 'sticky_note_2' : 'edit_note' }}</span>@if (b.reason) { <span class="dot"></span> }</button> <button class="btn sm primary" (click)="notify(b)" [disabled]="!b.residents.length" [title]="b.residents.length ? 'Enviar aviso de pago' : 'Este departamento no tiene residente asignado'">Enviar aviso</button></td></tr>
           } @empty { <tr><td colspan="6"><app-empty icon="search_off" text="Sin resultados." /></td></tr> }</tbody></table></div>
         <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px">
           <span class="muted">Mostrando {{ pageItems().length }} de {{ filtered().length }} departamento(s) con saldo</span>
@@ -105,7 +110,30 @@ const colors = ['c1', 'c2', 'c3', 'c4'];
         </div>
         <ng-container footer><button class="btn primary" (click)="allOpen.set(false)">Cerrar</button></ng-container>
       </app-modal>
-    }`
+    }
+    @if (reasonForm(); as f) {
+      <app-modal [title]="(f.existing ? 'Motivo de la deuda' : 'Registrar motivo') + ' · Depto. ' + f.unitNumber" (closed)="reasonForm.set(null)">
+        @if (f.existing; as e) {
+          <div class="alert info"><span class="material-icons">history</span><div>Registrado por <strong>{{ e.source === 'RESIDENT' ? 'Residente' : 'Administrador' }}</strong> el {{ e.updatedAt | dmy }} a las {{ e.updatedAt.slice(11, 16) }}.</div></div>
+        }
+        <div class="field"><label>Categoría</label>
+          <select class="input" [(ngModel)]="f.category"><option value="" disabled>Elige una categoría</option>
+            @for (c of reasonOptions; track c.k) { <option [value]="c.k">{{ c.label }}</option> }</select>
+          @if (reasonTried() && !f.category) { <span class="err">Elige una categoría.</span> }</div>
+        <div class="field"><label>Comentario @if (f.category !== 'OTRO') { <span class="muted">(opcional)</span> }</label>
+          <textarea class="input" rows="4" [(ngModel)]="f.comment" maxlength="500" placeholder="Ej.: indica que paga a fin de mes"></textarea>
+          <div class="small muted" style="text-align:right">{{ f.comment.length }}/500</div>
+          @if (reasonTried() && f.category === 'OTRO' && !f.comment.trim()) { <span class="err">Si eliges «Otro», explica el motivo.</span> }</div>
+        @if (reasonError()) { <div class="alert warn"><span class="material-icons">error_outline</span><div>{{ reasonError() }}</div></div> }
+        <ng-container footer><button class="btn" (click)="reasonForm.set(null)">Cancelar</button><button class="btn primary" [disabled]="reasonSaving()" (click)="saveReason(f)">{{ reasonSaving() ? 'Guardando…' : 'Guardar' }}</button></ng-container>
+      </app-modal>
+    }`,
+  styles: [`
+    .reason-btn { position: relative; color: var(--muted, #6b7280); vertical-align: middle; margin-right: 4px; }
+    .reason-btn.has { color: var(--primary); background: var(--primary-50, #f6ebf7); }
+    .reason-btn .dot { position: absolute; top: 3px; right: 3px; width: 7px; height: 7px; border-radius: 50%; background: var(--primary); border: 1.5px solid #fff; }
+    .reason-btn .material-icons { font-size: 19px; }
+  `]
 })
 export class Reports {
   ctx = inject(Ctx);
@@ -114,6 +142,10 @@ export class Reports {
   r = signal<FinanceSummary | null>(null); occ = signal<Occupancy | null>(null);
   fees = signal<Fee[]>([]); payments = signal<Payment[]>([]); residents = signal<UserUnit[]>([]);
   loading = signal(true); from = signal(this.periods.filter(p => p <= today().slice(0, 7)).sort().slice(-12)[0] ?? ''); to = signal('');
+  reasonForm = signal<{ unitId: number; unitNumber: number; category: string; comment: string; existing: DebtReasonSummary | null } | null>(null);
+  reasonTried = signal(false); reasonSaving = signal(false); reasonError = signal('');
+  readonly reasonOptions = Object.entries(DEBT_REASONS).filter(([k]) => k !== 'SIN_MOTIVO').map(([k, label]) => ({ k, label }));
+  reasonCounts = computed(() => Object.entries(this.r()?.debtorsByReason ?? {}).sort((a, b) => b[1] - a[1]).map(([k, n]) => ({ k, n, label: DEBT_REASONS[k] ?? k })));
   allOpen = signal(false); q = signal(''); st = signal(''); sort = signal('amount'); page = signal(0);
   readonly size = 5;
 
@@ -130,8 +162,9 @@ export class Reports {
     const map = new Map<number, Balance>();
     for (const f of this.fees().filter(x => x.status === 'PENDING' || x.status === 'PARTIAL')) {
       const unit = this.ctx.units().find(u => u.idUnit === f.unitId);
-      const b = map.get(f.unitId) ?? { unitId: f.unitId, unitNumber: unit?.unitNumber ?? f.unitId, residents: [], amount: 0, overdue: false, daysLate: 0, partial: false, lastPayment: null };
+      const b = map.get(f.unitId) ?? { unitId: f.unitId, unitNumber: unit?.unitNumber ?? f.unitId, residents: [], amount: 0, overdue: false, daysLate: 0, partial: false, lastPayment: null, reason: null };
       b.amount += f.balance;
+      if (f.debtReason && !b.reason) b.reason = f.debtReason;
       if (f.status === 'PARTIAL') b.partial = true;
       if (f.overdue) { b.overdue = true; b.daysLate = Math.max(b.daysLate, Math.floor((new Date(now).getTime() - new Date(f.dueDate).getTime()) / 86400000)); }
       map.set(f.unitId, b);
@@ -176,10 +209,36 @@ export class Reports {
     if (!(await this.confirm.ask('Enviar aviso de pago', `Se notificará a ${this.names(b)} por un saldo de S/ ${b.amount.toFixed(2)}.`, 'Enviar aviso'))) return;
     let sent = 0;
     for (const r of b.residents) {
-      this.api.post('/notifications', { userId: r.id, title: b.overdue ? 'Aviso de pago vencido' : 'Recordatorio de pago', content: `Tu departamento ${b.unitNumber} tiene un saldo pendiente de S/ ${b.amount.toFixed(2)}. Revisa tus cobros para regularizarlo.` })
+      this.api.post('/notifications', { userId: r.id, type: 'DEBT_REMINDER', unitId: b.unitId, title: b.overdue ? 'Aviso de pago vencido' : 'Recordatorio de pago', content: `Tu departamento ${b.unitNumber} tiene un saldo pendiente de S/ ${b.amount.toFixed(2)}. Revisa tus cobros para regularizarlo.` })
         .subscribe(() => { if (++sent === b.residents.length) this.toast.success(`Aviso enviado a ${sent} residente(s)`); });
     }
   }
+
+  reasonLabel(k: string) { return DEBT_REASONS[k] ?? k; }
+
+  openReason(b: Balance) {
+    this.reasonTried.set(false); this.reasonError.set('');
+    this.reasonForm.set({ unitId: b.unitId, unitNumber: b.unitNumber, category: b.reason?.category ?? '', comment: b.reason?.comment ?? '', existing: b.reason });
+  }
+
+  /** PUT /payments/debt-reasons/units/{unitId} y refresca la fila (y el conteo por motivo). */
+  saveReason(f: { unitId: number; category: string; comment: string }) {
+    this.reasonTried.set(true); this.reasonError.set('');
+    if (!f.category || (f.category === 'OTRO' && !f.comment.trim())) return;
+    this.reasonSaving.set(true);
+    this.api.put<DebtReason>(`/payments/debt-reasons/units/${f.unitId}`, { category: f.category, comment: f.comment.trim() || null }).subscribe({
+      next: saved => {
+        const summary: DebtReasonSummary = { category: saved.category, comment: saved.comment, source: saved.source, updatedAt: saved.updatedAt };
+        this.fees.update(list => list.map(x => x.unitId === f.unitId && x.balance > 0 ? { ...x, debtReason: summary } : x));
+        this.reasonSaving.set(false); this.reasonForm.set(null);
+        this.toast.success('Motivo guardado');
+        const b = this.ctx.buildingId();
+        if (b) this.api.get<FinanceSummary>(`/reports/financial/buildings/${b}`, { from: this.from(), to: this.to() }).subscribe(r => this.r.set(r));
+      },
+      error: e => { this.reasonSaving.set(false); this.reasonError.set(messageOf(e)); },
+    });
+  }
+
   csv() { this.api.download(`/reports/financial/buildings/${this.ctx.buildingId()}/export`, `reporte-financiero-${this.ctx.building()?.name ?? 'edificio'}.csv`, { from: this.from(), to: this.to() }); }
   print() { window.print(); }
 }

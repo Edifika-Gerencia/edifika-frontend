@@ -4,7 +4,7 @@ import { Api } from '../../../../shared/services/api';
 import { Ctx } from '../../../../core/services/context';
 import { Receipt } from '../../model/finance.model';
 import { Empty, Modal } from '../../../../shared/components/ui/ui';
-import { DmyPipe, METHODS, MoneyPipe, PeriodPipe } from '../../../../shared/pipes/format';
+import { DmyPipe, METHOD_LABELS, MoneyPipe, PeriodPipe } from '../../../../shared/pipes/format';
 
 import { ContextMenu, MenuItem } from '../../../../shared/services/context-menu';
 
@@ -38,6 +38,9 @@ import { ContextMenu, MenuItem } from '../../../../shared/services/context-menu'
           <tr><td class="muted">Método de pago</td><td class="right">{{ METHODS[r.method] ?? r.method }}</td></tr>
           <tr><td class="muted">Fecha de emisión</td><td class="right">{{ r.issuedAt | dmy }}</td></tr>
           <tr><td class="muted">Saldo restante del cobro</td><td class="right mono">{{ r.balanceAfter | money }}</td></tr>
+          @if (r.depositBankName) {
+            <tr><td class="muted">Depositado en</td><td class="right">{{ r.depositBankName }} · <span class="mono">{{ r.depositAccountMasked }}</span> · {{ r.depositAccountHolder }}<div class="mono-caps">Cuenta del edificio {{ ctx.building()?.name }}</div></td></tr>
+          }
           <tr><td><strong>Monto pagado</strong></td><td class="right mono" style="font-size:18px"><strong>{{ r.amount | money }}</strong></td></tr></tbody></table>
         <ng-container footer><button class="btn" (click)="view.set(null)">Cerrar</button><button class="btn primary" (click)="print()"><span class="material-icons">print</span> Imprimir</button></ng-container>
       </app-modal>
@@ -46,7 +49,7 @@ import { ContextMenu, MenuItem } from '../../../../shared/services/context-menu'
 export class Receipts {
   ctx = inject(Ctx);
   private api = inject(Api);
-  METHODS = METHODS;
+  METHODS = METHOD_LABELS;
   all = signal<Receipt[]>([]); loading = signal(true); q = signal(''); view = signal<Receipt | null>(null);
   filtered = computed(() => {
     const q = this.q().toLowerCase().trim();

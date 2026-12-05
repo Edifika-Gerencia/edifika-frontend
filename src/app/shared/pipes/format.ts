@@ -44,6 +44,8 @@ export function periodOptions(back = 12, forward = 2): string[] {
 
 export const FEE_TYPES: Record<string, string> = { MAINTENANCE: 'Mantenimiento', WATER: 'Agua', EXTRAORDINARY: 'Extraordinaria', RESERVATION: 'Reserva', OTHER: 'Otro' };
 export const METHODS: Record<string, string> = { CASH: 'Efectivo', TRANSFER: 'Transferencia', DEPOSIT: 'Depósito', CARD: 'Tarjeta', YAPE_PLIN: 'Yape / Plin' };
+/** Etiquetas para mostrar (incluye pagos en línea). METHODS sigue siendo la lista de métodos que el admin puede registrar a mano. */
+export const METHOD_LABELS: Record<string, string> = { ...METHODS, CULQI: 'Tarjeta (Culqi)' };
 export const CATEGORIES: Record<string, string> = {
   SALARIES: 'Sueldos', MAINTENANCE: 'Mantenimiento', UTILITIES: 'Servicios', CLEANING: 'Limpieza', SECURITY: 'Seguridad',
   INSURANCE: 'Seguros', REPAIRS: 'Reparaciones', ADMINISTRATIVE: 'Administrativo', OTHER: 'Otros'
@@ -62,3 +64,9 @@ export function temporaryPassword(): string {
   const abc = 'abcdefghjkmnpqrstuvwxyz23456789';
   return 'Ed#' + Array.from(crypto.getRandomValues(new Uint32Array(8)), n => abc[n % abc.length]).join('');
 }
+
+/** Categorías del motivo de deuda (payment-service /debt-reasons). */
+export const DEBT_REASONS: Record<string, string> = {
+  FALTA_DE_LIQUIDEZ: 'Falta de liquidez', DESACUERDO_CON_EL_COBRO: 'Desacuerdo con el cobro', OLVIDO: 'Olvido',
+  VIAJE_O_AUSENCIA: 'Viaje o ausencia', PROBLEMA_CON_EL_PAGO: 'Problema con el pago', OTRO: 'Otro', SIN_MOTIVO: 'Sin motivo',
+};
