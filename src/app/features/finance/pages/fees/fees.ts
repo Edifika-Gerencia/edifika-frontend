@@ -8,24 +8,25 @@ import { Toast } from '../../../../shared/services/toast';
 import { Fee } from '../../model/finance.model';
 import { Empty, Modal } from '../../../../shared/components/ui/ui';
 import { PaymentForm } from '../../components/payment-form/payment-form';
+import { FeeReceipt } from '../../components/fee-receipt/fee-receipt';
 import { DmyPipe, FEE_STATUS, FEE_TYPES, MoneyPipe, PeriodPipe, addDays, currentPeriod, keys, periodOptions } from '../../../../shared/pipes/format';
 
 import { ContextMenu, MenuItem } from '../../../../shared/services/context-menu';
 
 @Component({
   selector: 'app-fees',
-  imports: [FormsModule, Modal, Empty, PaymentForm, MoneyPipe, DmyPipe, PeriodPipe],
+  imports: [FormsModule, Modal, Empty, PaymentForm, FeeReceipt, MoneyPipe, DmyPipe, PeriodPipe],
   template: `
-    <div class="page-head">
+    <div class="page-head no-print">
       <div><h1>{{ auth.isAdmin() ? 'Cobros' : 'Mis cobros' }}</h1><p>{{ auth.isAdmin() ? 'Genera los cobros mensuales y controla su cobranza.' : 'Consulta tus cobros y registra tus pagos.' }}</p></div>
       @if (auth.isAdmin()) { <div class="actions"><button class="btn primary" (click)="openGen()"><span class="material-icons">add</span> Generar cobros</button></div> }
     </div>
-    <div class="grid c3" style="margin-bottom:16px">
+    <div class="grid c3 no-print" style="margin-bottom:16px">
       <div class="card stat"><div><div class="label">Saldo pendiente (filtro actual)</div><div class="value mono">{{ totalBalance() | money }}</div></div></div>
       <div class="card stat"><div><div class="label">Vencido</div><div class="value mono" style="color:var(--danger)">{{ totalOverdue() | money }}</div></div></div>
       <div class="card stat"><div><div class="label">Cobros listados</div><div class="value">{{ filtered().length }}</div></div></div>
     </div>
-    <div class="card">
+    <div class="card no-print">
       <div class="toolbar">
         <div class="search"><span class="material-icons">search</span><input class="input" placeholder="Buscar por departamento o concepto" [ngModel]="q()" (ngModelChange)="q.set($event)" /></div>
         <select class="input" [ngModel]="period()" (ngModelChange)="period.set($event)"><option value="">Todos los periodos</option>@for (p of periods; track p) { <option [value]="p">{{ p | period }}</option> }</select>
@@ -46,9 +47,8 @@ import { ContextMenu, MenuItem } from '../../../../shared/services/context-menu'
                 <td>{{ f.period | period }}</td><td>{{ f.dueDate | dmy }}</td>
                 <td class="right mono">{{ f.amount | money }}</td><td class="right mono">{{ f.paidAmount | money }}</td><td class="right mono"><strong>{{ f.balance | money }}</strong></td>
                 <td>@if (f.overdue) { <span class="badge red">Vencido</span> } @else { <span class="badge" [class]="'badge ' + st[f.status]?.c">{{ st[f.status]?.t ?? f.status }}</span> }</td>
-                <td class="right nowrap">
-                  @if (f.status === 'PENDING' || f.status === 'PARTIAL') { <button class="btn sm primary" (click)="payFee.set(f)">Pagar</button> }
-                  @if (auth.isAdmin() && f.status === 'PENDING') { <button class="btn sm ghost" (click)="cancel(f)" title="Anular cobro"><span class="material-icons">block</span></button> }
+                <td class="right">
+                  @if (menu(f).length) { <button class="btn sm ghost" type="button" (click)="cm.show($event, menu(f))" aria-label="Opciones del cobro" title="Opciones"><span class="material-icons">more_vert</span></button> }
                 </td>
               </tr>
             }
@@ -84,6 +84,7 @@ import { ContextMenu, MenuItem } from '../../../../shared/services/context-menu'
         </ng-container>
       </app-modal>
     }
+    @if (receipt(); as f) { <app-fee-receipt [fee]="f" [fees]="all()" (closed)="receipt.set(null)" /> }
     @if (payFee(); as f) { <app-payment-form [fee]="f" (closed)="payFee.set(null)" (saved)="payFee.set(null); load()" /> }`
 })
 export class Fees {
@@ -100,6 +101,7 @@ export class Fees {
   genOpen = signal(false); saving = signal(false); tried = signal(false);
   result = signal<{ created: number; skipped: number; totalBilled: number } | null>(null);
   payFee = signal<Fee | null>(null);
+  receipt = signal<Fee | null>(null);
   g = { period: currentPeriod(), type: 'MAINTENANCE', mode: 'FIXED', amount: null as number | null, dueDate: addDays(15), description: '' };
 
   filtered = computed(() => {
@@ -138,7 +140,8 @@ export class Fees {
   menu(f: Fee): MenuItem[] {
     const open = f.status === 'PENDING' || f.status === 'PARTIAL';
     return [
-      ...(open ? [{ label: 'Registrar pago', icon: 'payments', run: () => this.payFee.set(f) }] : []),
+      ...(f.status !== 'CANCELLED' ? [{ label: 'Ver recibo', icon: 'description', run: () => this.receipt.set(f) }] : []),
+      ...(open ? [{ label: this.auth.isAdmin() ? 'Registrar pago de propietario' : 'Registrar pago', icon: 'payments', run: () => this.payFee.set(f) }] : []),
       ...(this.auth.isAdmin() && f.status === 'PENDING' ? [{ label: 'Anular cobro', icon: 'block', danger: true, run: () => this.cancel(f) }] : [])
     ];
   }

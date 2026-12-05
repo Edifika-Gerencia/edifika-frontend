@@ -16,7 +16,6 @@ export const routes: Routes = [
       { path: 'users', canActivate: [adminGuard], loadComponent: () => import('./features/users/pages/users/users').then(m => m.Users) },
       { path: 'fees', canActivate: [adminGuard], loadComponent: () => import('./features/finance/pages/fees/fees').then(m => m.Fees) },
       { path: 'payments', canActivate: [adminGuard], loadComponent: () => import('./features/finance/pages/payments/payments').then(m => m.Payments) },
-      { path: 'receipts', canActivate: [adminGuard], loadComponent: () => import('./features/finance/pages/receipts/receipts').then(m => m.Receipts) },
       { path: 'expenses', canActivate: [adminGuard], loadComponent: () => import('./features/finance/pages/expenses/expenses').then(m => m.Expenses) },
       { path: 'water', canActivate: [adminGuard], loadComponent: () => import('./features/finance/pages/water/water').then(m => m.Water) },
       { path: 'bank', canActivate: [adminGuard], loadComponent: () => import('./features/finance/pages/bank/bank').then(m => m.Bank) },

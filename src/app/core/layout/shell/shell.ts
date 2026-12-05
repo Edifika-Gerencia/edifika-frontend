@@ -118,7 +118,6 @@ export class Shell implements OnInit {
         { path: 'expenses', label: 'Gastos', icon: 'shopping_cart' },
         { path: 'fees', label: 'Cobros', icon: 'receipt_long', premium: true },
         { path: 'payments', label: 'Pagos', icon: 'payments', premium: true },
-        { path: 'receipts', label: 'Recibos', icon: 'description', premium: true },
         { path: 'water', label: 'Agua', icon: 'water_drop', premium: true },
         { path: 'bank', label: 'Conciliación', icon: 'account_balance', premium: true },
         { path: 'reports', label: 'Reportes', icon: 'bar_chart', premium: true },
